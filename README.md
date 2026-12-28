@@ -1,38 +1,42 @@
 # Drydown
 
-[Open Drydown](https://gqzy999.github.io/drydown-genlayer/) · [Intelligent Contract](contracts/main.py) · [Transaction evidence](evidence.json)
+[Open Drydown](https://gqzy999.github.io/drydown-genlayer/) · [Contract](contracts/main.py) · [Evidence](evidence.json) · [Tests](test_rules.py)
 
-A buyer requests a sample with a particular opening, heart and base. Sellers often describe the same notes differently. A low price should never beat a banned note. The buyer can decide when bidding ends but cannot edit eligibility or select a more expensive winner.
+Drydown is a sample procurement market with independent inspection. Validators assess three scent stages and exclusions twice, first on seller listings and then on examiner observations. A failed sample removes the cheapest candidate and automatically advances the next offer.
 
-## Run a request
+## Run a sample request
 
-1. Call `request(number, brief, ceiling)` with all three phases, exclusions and a cap in integer US cents (1–100000). Share the URL with sellers.
-2. Each outside wallet can submit one `quote(key, revision, description, price)`. The book takes up to 12 offers, including excluded ones. A stale revision means another quote arrived first. Reload and review before signing again.
-3. Validators compare each phase in context and check exclusions across all phases. A rose opening cannot fill a missing rose heart. All three matches and a clear exclusion check are required. The contract sorts qualifying indexes by price then arrival.
-4. The buyer calls `close(key, revision)`. The first qualifying index wins or the request ends UNFILLED. Only the selected seller can call `confirm(key, revision)`.
+1. Call `request(number, brief, ceiling, examiner)`. State opening, heart, base and exclusions. Set the cap in US cents (1–100000). Nominate an examiner distinct from the buyer. Neither can bid.
+2. Share the link with sellers. Each outside address can call `quote(key, revision, description, price)` once. Twelve offers maximum. The contract ranks qualifying offers by price and then arrival.
+3. Buyer calls `close(key, revision)` to freeze bids. No award occurs at close. If an offer qualifies, the lowest one enters INSPECTION.
+4. Only the examiner can call `inspect_sample(key, revision, observation)` for the current head. Describe all three phases. The listing cannot supply missing observations. A failed sample is excluded and the next candidate advances without buyer intervention. An empty queue ends UNFILLED.
+5. A passing observation fixes the winner. Only that seller can call `confirm(key, revision)`.
 
-Without consensus a buyer-controlled matching service could quietly reorder eligibility. This public RFQ records descriptive fit and a seller acknowledgement. It does not test the actual scent, prevent multiple wallets, enforce a closing deadline, settle funds or handle shipping.
+### Why distributed interpretation matters
 
-## Consensus boundary
+A reviewer signs sensory evidence and never submits a pass/fail flag. Validators compare stage-specific language and distinguish a prohibited note from its explicit denial. Literal and analogous descriptions count as matches. Missing and misplaced notes both fail the affected stage. The exclusion veto remains independent. Inspect `offers` for original fit, `reviews` for observed fit and `order` for surviving indexes.
 
-Validators independently interpret untrusted text inside `gl.eq_principle.strict_eq`. Each execution normalizes case and field ordering and retries malformed output once. All required semantic labels must agree under the equivalence check. Missing or unsupported labels after retry abort the write. Deterministic code applies the state transition. Models can still make mistakes or follow malicious text. Keep sensitive information off chain.
+The contract cannot smell the sample, prove examiner independence beyond wallet separation, prevent collusion, or force inspection. Quotes are nonbinding. No shipment, payments or physical certification are provided.
 
-## Inspect or reproduce
+## Recorded run
 
-- GenLayer Studionet contract `0xf8B9c5B8687A00dAdd28b205949F07b5A453D565`
-- Deployment `0x192ace8a6b28dfc2dbb4647c6bf6d726a56aeb8aa5389df27f587ebc74542fd9`
-- Example key `0xc17ffc091ab1cc4b281a28fdff3e9ec4e8e37f1b/1`
+Both sellers originally qualified. The examiner reported vanilla in the $10 sample despite the listing's denial. Validators vetoed it. The $22 sample passed all three stage checks and the exclusion check. Its seller confirmed the award.
 
-Call `inspect_record(key)` for JSON. An unknown key returns an empty object. Deploy the Python file unchanged with no constructor arguments in GenLayer Studio. Follow the positional arguments and signer roles in evidence.json with fresh addresses. Use the lowercase creator address followed by a slash and an unused number from 1 to 9999. Replace nominated addresses too. Read the current `rev` before each update. It starts at zero. The example uses synthetic inputs and real network transactions. Accepted state can change before finality.
+- Studionet contract `0xc60225a3634Cb5b4a4B1978831D7e97370b9e9AF`
+- Deployment `0x59fd3c7b7a1e31b1d9690b504ea0da3c849b85a9d9981e3e88b4ecb55425a75a`
+- Record `0xc6ef07194a67eba7753f3f046eb6c01839eccd22/1`
+- [Previous deployment and evidence](https://github.com/gqzy999/drydown-genlayer/tree/530559bb5d5a43e4fec8a9566a09f348f22a5dda)
 
-Run `python -m unittest -v` with Python 3.11+ for offline checks. These exercise the source with a simulated host and fixed semantic responses. Live agreement is tested separately on Studionet.
+This is a fresh deployment. Old keys remain on the previous address. No records were migrated. All examples use synthetic evidence and actual Studionet transactions.
 
-## Local application
+## Verify or integrate
 
-With Node 22+, npm and Python 3, run `npm ci` then `npm start`. Visit http://127.0.0.1:4270. Read the example without signing. Use an injected EIP-1193 wallet for writes and review network and fees. The client stores a pending transaction hash and record key locally. Reload to resume polling after an interruption. Verify the receipt before resubmitting. The public deployment serves only the static files from the gh-pages branch.
+Deploy the Python source without constructor arguments in GenLayer Studio. Choose an unused number from 1 to 9999. Keys are the lowercase creator address, slash and number. Read `inspect_record(key)` for JSON. A missing record returns an empty object. Read `rev` before every update. It starts at zero. To replay, follow the method order and roles in evidence.json, substituting your own wallets and key.
 
-### Recorded run
+Run `python -m unittest -v` with Python 3.11+. Offline tests use a host double. The replay checks the source digest and recomputes each transition from the recorded findings. It does not reproduce model inference or verify signatures. Use the transaction hashes to check the network independently. Vote counts are receipt snapshots. Accepted state may change before finality.
 
-The $10 vanilla offer failed the exclusion check. The $22 and $18 offers qualified. The contract chose the $18 seller, who confirmed the order.
+Each node normalizes a closed vocabulary to business effects before `gl.eq_principle.strict_eq`. Different raw labels can agree when the resulting effects match. Incomplete outputs retry once and then fail closed. This cannot guarantee correct interpretation. Avoid private data and adversarial prompts.
 
-The replay test checks the source digest, injects the recorded semantic findings, runs every method as its recorded sender and compares each intermediate state. It does not independently verify signatures or model output. The vote counts are snapshots from transaction receipts. Use the hashes to inspect the network independently.
+## Run the client
+
+With Node 22+, npm and Python 3, run `npm ci` and `npm start`. Open http://127.0.0.1:4270. Read without signing or connect an injected EIP-1193 wallet to write. Check the network and fees. The browser saves the pending hash and record key for receipt recovery after a reload. Refresh before retrying stale transactions. Only the static client is published on gh-pages.

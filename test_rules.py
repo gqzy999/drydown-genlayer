@@ -27,12 +27,15 @@ class Rules(unittest.TestCase):
         self.c.records = {}
         self.key = owner + "/1"
         host.message.sender_address = owner
+        host.nondet.web = NS(get=lambda url: NS(body=b"POST,no,no,reference"))
 
     def read(self):
         return json.loads(self.c.inspect_record(self.key))
 
     def answer(self, fields):
-        host.nondet.exec_prompt = lambda prompt: json.dumps(fields)
+        aliases = {'MATCH': 'EXACT', 'MISS': 'MISSING'}
+        raw = {k: aliases.get(v, v) if isinstance(v, str) else v for k, v in fields.items()}
+        host.nondet.exec_prompt = lambda prompt: json.dumps(raw)
 
     def test_replay_recorded_transitions(self):
         """Reuse recorded findings, rerun each signed transition and compare all state."""
@@ -45,6 +48,8 @@ class Rules(unittest.TestCase):
             state = step["state"]
             if step["fn"] == "quote":
                 self.answer(state["offers"][-1]["fit"])
+            elif step["fn"] == "inspect_sample":
+                self.answer(state["reviews"][-1]["fit"])
             getattr(self.c, step["fn"])(*step["args"])
             self.assertEqual(self.read(), state)
 
@@ -53,34 +58,37 @@ class Rules(unittest.TestCase):
         with self.assertRaises(ValueError):
             scope["classify"]("rule", [], {"field": ["YES", "NO"]})
 
-    def test_normalization(self):
-        self.answer({"field": " yes "})
-        self.assertEqual(scope["classify"]("rule", [], {"field": ["YES"]}), {"field": "YES"})
-
-    def test_tie_and_veto(self):
+    def test_rank(self):
         self.assertEqual(scope["rank"]([dict(eligible=x, price=y) for x, y in
                                        [(False, 1), (True, 3), (True, 3), (True, 2)]]), [3, 1, 2])
 
-    def test_buyer_cannot_override(self):
+    def test_examiner_cannot_bid(self):
         brief = "Lemon then rose then cedar without vanilla"
-        self.c.request(1, brief, 500)
-        for i, seller in enumerate([other, third]):
-            host.message.sender_address = seller
-            self.answer(dict(opening="MATCH", heart="MATCH", base="MATCH",
-                             exclusion=["VETO", "CLEAR"][i]))
-            self.c.quote(self.key, i, brief, 200+i)
+        self.c.request(1, brief, 500, third)
+        for who in (owner, third):
+            host.message.sender_address = who
             with self.assertRaises(ValueError):
-                self.c.quote(self.key, i+1, brief, 200)
+                self.c.quote(self.key, 0, brief, 220)
+
+    def test_veto_exhausts_book(self):
+        brief = "Lemon then rose then cedar without vanilla"
+        self.c.request(1, brief, 500, third)
+        fit = dict(opening="EXACT", heart="ANALOGUE", base="EXACT", exclusion="CLEAR")
+        self.answer(fit)
+        host.message.sender_address = other
+        self.c.quote(self.key, 0, brief, 220)
         host.message.sender_address = owner
+        self.c.close(self.key, 1)
         with self.assertRaises(ValueError):
-            self.c.close(self.key, 1)
-        self.c.close(self.key, 2)
-        self.assertEqual(self.read()["winner"], 1)
-        with self.assertRaises(ValueError):
-            self.c.confirm(self.key, 3)
+            self.c.inspect_sample(self.key, 2, brief)
         host.message.sender_address = third
-        self.c.confirm(self.key, 3)
-        self.assertEqual(self.read()["status"], "CONFIRMED")
+        self.answer(dict(fit, exclusion="VETO"))
+        self.c.inspect_sample(self.key, 2, brief)
+        self.assertEqual(self.read()["status"], "UNFILLED")
+        self.assertNotIn("winner", self.read())
+
+    def test_equivalent_note(self):
+        self.assertEqual(scope["canonical"]({"heart": "EXACT"}), scope["canonical"]({"heart": "ANALOGUE"}))
 
 
 if __name__ == "__main__":

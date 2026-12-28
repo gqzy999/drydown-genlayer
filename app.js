@@ -2,8 +2,8 @@ import {createClient, isSuccessful} from 'genlayer-js'
 import {studionet as chain} from 'genlayer-js/chains'
 
 const $ = id => document.getElementById(id)
-const address = '0xf8B9c5B8687A00dAdd28b205949F07b5A453D565'
-const sample = '0xc17ffc091ab1cc4b281a28fdff3e9ec4e8e37f1b/1'
+const address = '0xc60225a3634Cb5b4a4B1978831D7e97370b9e9AF'
+const sample = '0xc6ef07194a67eba7753f3f046eb6c01839eccd22/1'
 const reader = createClient({chain})
 const slot = address + ':pending'
 let me, signer, key, state, provider
@@ -109,6 +109,8 @@ async function send(functionName,args,id=key) {
   if (['request','register'].includes(functionName))
     $('number').value = Number(value('number')) % 9999 + 1
   $('action').reset()
+  $('inspect')?.reset()
+  $('attest')?.reset()
 }
 
 async function run(fn) {
@@ -137,7 +139,7 @@ function entry(title,body) {
 }
 click('share',async ()=>{
   if (!key) throw Error('Load a record first.')
-  await navigator.clipboard.writeText(location.href)
+  await navigator.clipboard.writeText(location.origin+location.pathname+'#'+key)
   say('Record link copied.')
 })
 click('wallet',connect)
@@ -150,20 +152,30 @@ function render() {
   $('action').hidden = $('close').hidden = $('confirm').hidden = true
   $('share').hidden = !state
   if (!state) return
-  const {offers,owner,cap,brief,status,winner,order} = state
+  const {offers,owner,cap,brief,status,winner,order,examiner,reviews} = state
   $('phase').textContent = status + '   /   ' + usd(cap) + ' maximum'
   $('summary').textContent = brief
-  $('role').textContent = 'Buyer · '+owner
+  $('role').textContent = 'Buyer · '+owner+' / Examiner · '+examiner
   $('entries').replaceChildren()
   const sorted = [...order,...offers.map((_,i)=>i).filter(i=>!order.includes(i))]
   for (const i of sorted) {
     const o = offers[i]
-    const badge = i === winner ? 'Selected' : o.eligible ? 'Qualified' : 'Excluded'
+    const review = reviews.find(r=>r.index===i)
+    const badge = review && !o.eligible ? 'Failed inspection' : i === winner ? 'Selected' : o.eligible ? 'Qualified' : 'Excluded'
     entry(usd(o.price)+'   ·   '+badge+'   /   '+short(o.seller),o.text+'\n'+
       Object.entries(o.fit).map(([k,v])=>k+' '+v.toLowerCase()).join('   ·   '))
+    if (review) {
+      const note = document.createElement('p')
+      note.textContent = 'Examiner · '+review.note+'\n'+Object.entries(review.fit)
+        .map(([k,v])=>k+' '+v.toLowerCase()).join(' · ')
+      $('entries').lastChild.append(note)
+    }
   }
+  $('inspect').hidden = !(me===examiner && status==='INSPECTION')
+  if (status==='INSPECTION') $('lot').textContent = 'Inspect '+offers[order[0]].seller+
+    ' · '+usd(offers[order[0]].price)
   if (!offers.length) entry('No offers yet','Share this URL with a seller.')
-  $('action').hidden = !(me && me !== owner && status === 'OPEN' && offers.length < 12 &&
+  $('action').hidden = !(me && me !== owner && me !== examiner && status === 'OPEN' && offers.length < 12 &&
     !offers.some(o=>o.seller===me))
   $('price').max = cap
   $('close').hidden = !(me === owner && status === 'OPEN')
@@ -171,9 +183,10 @@ function render() {
 }
 form('create',()=>{
   const n = Number(value('number'))
-  return send('request',[n,value('text'),Number(value('cap'))],me+'/'+n)
+  return send('request',[n,value('text'),Number(value('cap')),value('examiner')],me+'/'+n)
 })
 form('action',()=>send('quote',[key,state.rev,value('scent'),Number(value('price'))]))
+form('inspect',()=>send('inspect_sample',[key,state.rev,value('observation')]))
 click('close',()=>send('close',[key,state.rev]))
 click('confirm',()=>send('confirm',[key,state.rev]))
 
