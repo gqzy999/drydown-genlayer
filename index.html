@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Drydown · GenLayer</title>
+<link rel="stylesheet" href="style.css">
+<script src="dist/app.js" defer></script>
+</head>
+<body>
+<nav><b>✳ Drydown</b><a href="#create">Request samples</a>
+<button id="wallet">Connect wallet</button></nav>
+<section><div><small>THE SAMPLE EXCHANGE &nbsp; / &nbsp; 01</small>
+<h1>Find your<br><em>signature.</em></h1>
+<p>Describe a scent from opening to drydown. Compare offers that match all three stages.</p>
+<a href="#create">Write a brief ↗</a></div><img alt="An amber Drydown bottle with a fan of petals" src="plate.svg"></section>
+<main><small>THE ORDER BOOK &nbsp; / &nbsp; STUDIONET</small>
+<form id="lookup">
+<input aria-label="Record key" id="key" required placeholder="Wallet address/number">
+<button>Load</button><button id="sample" type="button">Example</button>
+</form>
+<aside><span id="status" role="status">Reading Studionet…</span>
+<button id="resume" hidden>Resume receipt</button><small id="hash"></small></aside>
+<header id="phase">Loading…</header>
+<h2 id="summary"></h2><small id="role"></small>
+<button id="share" hidden>Copy record link</button>
+<div id="entries"></div>
+<form id="action" hidden><label>Your scent profile<textarea id="scent" minlength="25" maxlength="500" required></textarea></label>
+<label>Offer in US cents<input type="number" min="1" required id="price"></label><button>Offer a sample</button></form>
+<button id="close" hidden>Close &amp; select lowest qualified offer</button>
+<button id="confirm" hidden>Confirm selection</button></main>
+<form id="create"><div><small>BUYER’S DESK</small><h2>Commission a sample</h2>
+<p>Share your link with sellers. The lowest eligible price wins at close. Earlier offers win ties. Quotes only, no payment or delivery.</p></div>
+<div><label>Record number<input id="number" type="number" min="1" max="9999" required></label><label>Budget in US cents<input type="number" min="1" max="100000" id="cap" required placeholder="2500"></label>
+<label>Your brief<textarea id="text" required minlength="25" maxlength="500" placeholder="Opening, heart, base and any notes to avoid…"></textarea></label>
+<button>Open request</button></div></form>
+<footer>GenLayer Studionet · Public records only. Never enter secrets or personal data.
+<small id="contract"></small></footer></body></html>
